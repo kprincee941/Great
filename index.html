@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Amazon Special Offers — User</title>
+  <style>
+    :root{
+      --bg:#0b0f14; --card:#0e141b; --muted:#94a3b8; --text:#e6edf3; --brand:#22c55e; --brand-2:#10b981; --border:#1f2937; --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+    [data-theme="light"]{
+      --bg:#f6f8fb; --card:#ffffff; --muted:#475569; --text:#0b1220; --border:#e5e7eb;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Noto Sans",sans-serif}
+    .bar{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--card);border-bottom:1px solid var(--border)}
+    .brand{display:flex;align-items:center;gap:10px;font-weight:800}
+    .theme{cursor:pointer;border:1px solid var(--border);border-radius:12px;padding:6px;background:var(--card)}
+    .wrap{max-width:1100px;margin:0 auto;padding:14px}
+    .slider{position:relative;height:200px;border-radius:16px;overflow:hidden;border:1px solid var(--border);background:var(--card);margin-bottom:20px}
+    @media(min-width:700px){.slider{height:260px}}
+    @media(min-width:1000px){.slider{height:320px}}
+    .slide{position:absolute;inset:0;opacity:0;transition:opacity .5s ease}
+    .slide.active{opacity:1}
+    .slide img{width:100%;height:100%;object-fit:contain}
+    .dots{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:6px}
+    .dot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.35);cursor:pointer}
+    .dot.active{background:var(--brand)}
+    .grid{display:flex;flex-wrap:wrap}
+    .card{width:33.3333%;padding:8px}
+    .inner{border:1px solid var(--border);border-radius:14px;background:var(--card);padding:10px;display:flex;flex-direction:column;gap:8px}
+    .title{font-size:14px;font-weight:700;min-height:32px}
+    .imgwrap{width:100%;aspect-ratio:1/1;border:1px dashed var(--border);border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .imgwrap img{width:100%;height:100%;object-fit:contain}
+    .buy{border:none;border-radius:12px;padding:10px;background:linear-gradient(180deg,var(--brand),var(--brand-2));color:#0a0f14;font-weight:800;cursor:pointer}
+    .card:nth-child(3n+1) .inner{text-align:left}
+    .card:nth-child(3n+2) .inner{text-align:center}
+    .card:nth-child(3n) .inner{text-align:right}
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.2 1 5.9L12 16.8 6.8 19.3l1-5.9L3.5 9.2l5.9-.9L12 3z" stroke="#22c55e"/></svg>
+      <span>Amazon Special Offers</span>
+    </div>
+    <button id="themeToggle" class="theme"><span id="themeIcon">🌙</span></button>
+  </div>
+
+  <div class="wrap">
+    <div class="slider" id="slider"></div>
+    <div id="products" class="grid"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+  apiKey: "AIzaSyA1Uj7jTk-J2VE0WeW7VF-AH3df5cg578Q",
+  authDomain: "fir-35c56.firebaseapp.com",
+  databaseURL: "https://fir-35c56-default-rtdb.firebaseio.com",
+  projectId: "fir-35c56",
+  storageBucket: "fir-35c56.firebasestorage.app",
+  messagingSenderId: "145662964716",
+  appId: "1:145662964716:web:83e3f169cc4565d82e86c9"
+};
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const themeToggle = document.getElementById('themeToggle');
+    const themeIcon = document.getElementById('themeIcon');
+    const setTheme = (t)=>{
+      document.body.setAttribute('data-theme', t);
+      themeIcon.textContent = t==='light'?'🌙':'☀️';
+      localStorage.setItem('aso-theme', t);
+    };
+    setTheme(localStorage.getItem('aso-theme') || 'dark');
+    themeToggle.addEventListener('click', ()=>setTheme(document.body.getAttribute('data-theme')==='light'?'dark':'light'));
+
+    const sliderEl = document.getElementById('slider');
+    let slides = [], index=0, timer;
+    const buildSlider = ()=>{
+      sliderEl.innerHTML = '';
+      slides.forEach((s,i)=>{
+        const div = document.createElement('div');
+        div.className = 'slide'+(i===0?' active':'');
+        div.innerHTML = `<a href="${s.url}" target="_blank"><img src="${s.image}" alt="slide"/></a>`;
+        sliderEl.appendChild(div);
+      });
+      const dots = document.createElement('div'); dots.className='dots';
+      slides.forEach((_,i)=>{
+        const d = document.createElement('div');
+        d.className='dot'+(i===0?' active':'');
+        d.onclick = ()=>go(i);
+        dots.appendChild(d);
+      });
+      sliderEl.appendChild(dots);
+      start();
+    };
+    const go = (i)=>{
+      const all = sliderEl.querySelectorAll('.slide');
+      const dots = sliderEl.querySelectorAll('.dot');
+      all.forEach(el=>el.classList.remove('active'));
+      dots.forEach(el=>el.classList.remove('active'));
+      index = (i+slides.length)%slides.length;
+      all[index].classList.add('active');
+      dots[index].classList.add('active');
+    };
+    const start = ()=>{clearInterval(timer);timer=setInterval(()=>go(index+1),3000);};
+
+    const prodEl = document.getElementById('products');
+    const renderProducts = (data)=>{
+      prodEl.innerHTML = '';
+      Object.values(data||{}).forEach(p=>{
+        const card = document.createElement('div'); card.className='card';
+        card.innerHTML = `<div class="inner">
+          <div class="title">${p.name||''}</div>
+          <div class="imgwrap"><img src="${p.image||''}" alt="${p.name||'Product'}"/></div>
+          <button class="buy" onclick="window.open('${p.buttonUrl||'#'}', '_blank')">${p.buttonText||'Buy Now'}</button>
+        </div>`;
+        prodEl.appendChild(card);
+      });
+    };
+
+    onValue(ref(db,'slider'), snap=>{
+      slides = Object.values(snap.val()||{});
+      buildSlider();
+    });
+    onValue(ref(db,'products'), snap=>renderProducts(snap.val()));
+  </script>
+</body>
+</html>
